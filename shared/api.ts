@@ -32,11 +32,21 @@ export interface DesignApiRequest {
   image: ApiImage;
   /** The design on screen right now, or null for the first design. */
   current: DesignRecipe | null;
+  /** Which tumbler (products.ts id); unknown ids fall back to the default. */
+  product: string;
 }
 
 export interface DesignApiResponse {
   reply: string;
   recipe: DesignRecipe;
+}
+
+/** GET /api/auth/session, POST /api/auth/login { password }, POST /api/auth/logout */
+export interface SessionInfo {
+  /** This browser may use the admin page. */
+  staff: boolean;
+  /** The server has a staff password (otherwise: local machine only, no login). */
+  loginRequired: boolean;
 }
 
 export interface ApiError {

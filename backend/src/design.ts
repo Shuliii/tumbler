@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { normalizeRecipe } from '../../shared/recipe.ts';
 import { AI_IMAGE_TYPES } from '../../shared/api.ts';
+import { getProduct } from '../../shared/products.ts';
 import type { ApiChatMessage, ApiImage, DesignApiRequest, DesignApiResponse } from '../../shared/api.ts';
 import { config } from './config.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
@@ -25,7 +26,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 export function parseDesignRequest(body: unknown): DesignApiRequest {
   if (!isObj(body)) throw bad('Invalid request.');
-  const { history, message, image, current } = body;
+  const { history, message, image, current, product } = body;
 
   if (typeof message !== 'string' || message.length > MAX_TEXT) throw bad('Message is missing or too long.');
   if (!Array.isArray(history)) throw bad('Invalid chat history.');
@@ -57,6 +58,7 @@ export function parseDesignRequest(body: unknown): DesignApiRequest {
         .slice(0, 8),
     },
     current: current ? normalizeRecipe(current) : null,
+    product: getProduct(product).id,
   };
 }
 
@@ -66,7 +68,9 @@ export function parseDesignRequest(body: unknown): DesignApiRequest {
 
 function buildMessages(req: DesignApiRequest): Anthropic.Beta.BetaMessageParam[] {
   const { image } = req;
+  const product = getProduct(req.product);
   const facts = [
+    `Tumbler: ${product.name}, wrap ${product.wrap.widthIn} × ${product.wrap.heightIn} in${product.handle ? ', with a handle at the back over the seam (keep important things away from the seam)' : ''}.`,
     `This is the customer's photo. Original size: ${image.width} × ${image.height} px.`,
     `Transparent background: ${image.hasTransparency ? 'yes (logo or cut-out)' : 'no'}.`,
     image.palette.length ? `Main colours we measured: ${image.palette.join(', ')}.` : '',

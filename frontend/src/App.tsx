@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChatPanel } from './components/ChatPanel';
 import { PreviewPanel } from './components/PreviewPanel';
 import { ChatMessage, USING_MOCK_AI, requestDesign } from './ai/designer';
-import { BackgroundRecipe, DesignRecipe, WRAP, normalizeRecipe } from './recipe';
+import { BackgroundRecipe, DesignRecipe, normalizeRecipe } from './recipe';
+import { DEFAULT_PRODUCT_ID, PRINT_DPI, getProduct, wrapPx, type ProductId } from '../../shared/products.ts';
 import { readableOn } from './color';
 import { UploadedImage, loadUploadedImage } from './image';
 import { RenderStats, drawWrap, prepareFonts } from './render/renderWrap';
@@ -19,13 +20,18 @@ const WELCOME = msg(
 );
 
 export default function App() {
-  // The full-size print canvas. Everything (3D, flat view, download) reads from it.
+  const [productId, setProductId] = useState<ProductId>(DEFAULT_PRODUCT_ID);
+  const product = getProduct(productId);
+
+  // The full-size print canvas for the chosen tumbler. Everything (3D, flat view, download) reads from it.
+  // Recipe sizes are fractions of the wrap, so the same design redraws on any size.
   const printCanvas = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = WRAP.widthPx;
-    c.height = WRAP.heightPx;
+    const px = wrapPx(getProduct(productId));
+    c.width = px.widthPx;
+    c.height = px.heightPx;
     return c;
-  }, []);
+  }, [productId]);
   const [version, setVersion] = useState(0);
   const [stats, setStats] = useState<RenderStats>({ photoPpi: null });
 
@@ -65,7 +71,7 @@ export default function App() {
     setBusy(true);
     try {
       const history = messagesRef.current.slice(0, -1);
-      const res = await requestDesign({ history, message: text, image: img, current });
+      const res = await requestDesign({ history, message: text, image: img, current, product: productId });
       setRecipe(res.recipe);
       push(msg('assistant', res.reply));
     } catch (err) {
@@ -126,13 +132,13 @@ export default function App() {
       }
       photoId = uploadedRef.current.photoId;
     }
-    return createOrder({ name, whatsapp, recipe, photoId });
+    return createOrder({ name, whatsapp, recipe, photoId, product: productId });
   }
 
   async function handleDownload() {
     const name = (recipe?.title ?? 'design').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     try {
-      await downloadPng(printCanvas, `tumbler-wrap-${name}.png`, WRAP.dpi);
+      await downloadPng(printCanvas, `tumbler-${productId}-${name}.png`, PRINT_DPI);
     } catch (err) {
       push(msg('assistant', `Download failed: ${err instanceof Error ? err.message : String(err)}`));
     }
@@ -142,7 +148,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width={22} height={22} />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
           Tumbler Studio
         </div>
         <span className="badge">Prototype · {USING_MOCK_AI ? 'demo AI' : 'Claude AI'}</span>
@@ -150,6 +156,8 @@ export default function App() {
       <main className="workspace">
         <ChatPanel messages={messages} busy={busy} hasImage={!!image} onSend={handleSend} onUpload={handleUpload} />
         <PreviewPanel
+          product={product}
+          onProductChange={setProductId}
           source={printCanvas}
           version={version}
           recipe={recipe}

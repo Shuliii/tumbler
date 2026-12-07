@@ -17,14 +17,24 @@ function trustProxy(v: string | undefined): boolean | number | string {
 export const config = {
   port: Number(process.env.PORT) || 8787,
   /**
-   * Network address to listen on. Default: this machine only, because the
-   * admin API has no login yet. Set HOST=0.0.0.0 (e.g. in a container) only
-   * once staff login exists.
+   * Network address to listen on. Default: this machine only. HOST=0.0.0.0
+   * (e.g. in a container) requires ADMIN_PASSWORD, or the server refuses to start.
    */
   host: process.env.HOST || '127.0.0.1',
+  /** Shared staff password for /admin. Empty = no login, admin only from this machine. */
+  adminPassword: process.env.ADMIN_PASSWORD || '',
+  /** Signs staff session cookies. Empty = random per start (staff re-login after restarts). */
+  sessionSecret: process.env.SESSION_SECRET || '',
+  /** Built frontend (npm run build) to serve from this server in production. Empty = don't serve it. */
+  frontendDir: process.env.FRONTEND_DIR || '',
+  /**
+   * URL prefix when the app shares a domain, e.g. "/tumbler" for example.com/tumbler/.
+   * Empty = the app is at the root. The frontend must be built with the same BASE_PATH.
+   */
+  basePath: (process.env.BASE_PATH || '').replace(/\/+$/, ''),
   /** Behind a reverse proxy / ingress, tell Express which proxies to trust so req.ip is the real visitor. */
   trustProxy: trustProxy(process.env.TRUST_PROXY),
-  model: process.env.DESIGN_MODEL || 'claude-opus-5-5',
+  model: process.env.DESIGN_MODEL || 'claude-haiku-5-5',
   effort: effort && EFFORTS.includes(effort) ? effort : ('low' as Effort),
   hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
   /** Where orders.json and photos/ are kept (development storage). */

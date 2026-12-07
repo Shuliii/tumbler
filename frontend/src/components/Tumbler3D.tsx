@@ -1,5 +1,5 @@
 /**
- * 3D preview: a white 20oz skinny tumbler with the wrap canvas used as its
+ * 3D preview: the chosen tumbler (size from the product) with the wrap canvas as its
  * texture. Drag to rotate, scroll to zoom. The seam (left/right edge of the
  * wrap) sits at the back, the centre of the wrap faces the camera.
  */
@@ -7,9 +7,10 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WRAP } from '../recipe';
+import type { Product } from '../../../shared/products.ts';
 
 interface Props {
+  product: Product;
   source: HTMLCanvasElement;
   /** Bump this number whenever `source` has been redrawn. */
   version: number;
@@ -39,7 +40,7 @@ function tintEdges(source: HTMLCanvasElement, mats: EdgeMaterials) {
   mats.bottom.forEach((m) => m.color.copy(bottom));
 }
 
-export function Tumbler3D({ source, version, autoRotate }: Props) {
+export function Tumbler3D({ product, source, version, autoRotate }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -69,8 +70,6 @@ export function Tumbler3D({ source, version, autoRotate }: Props) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
     controls.enableDamping = true;
-    controls.minDistance = 13;
-    controls.maxDistance = 38;
     controls.minPolarAngle = Math.PI * 0.2;
     controls.maxPolarAngle = Math.PI * 0.8;
     controls.autoRotateSpeed = 1.6;
@@ -78,8 +77,8 @@ export function Tumbler3D({ source, version, autoRotate }: Props) {
     controlsRef.current = controls;
 
     // --- tumbler, in inches. Circumference = wrap width.
-    const R = WRAP.widthIn / (2 * Math.PI);
-    const H = WRAP.heightIn;
+    const R = product.wrap.widthIn / (2 * Math.PI);
+    const H = product.wrap.heightIn;
 
     const texture = new THREE.CanvasTexture(source);
     texture.colorSpace = THREE.SRGBColorSpace;
@@ -118,6 +117,20 @@ export function Tumbler3D({ source, version, autoRotate }: Props) {
     );
     straw.position.x = 0.35;
     straw.rotation.z = -0.08;
+    if (product.handle) {
+      // A C-shaped handle on the back, over the seam (the back of the cup is -z).
+      const out = R + 1.5;
+      const top = H * 0.32;
+      const path = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, top, -R + 0.1),
+        new THREE.Vector3(0, top + 0.15, -R - 0.9),
+        new THREE.Vector3(0, top - 0.4, -out),
+        new THREE.Vector3(0, -top + 0.4, -out),
+        new THREE.Vector3(0, -top - 0.15, -R - 0.9),
+        new THREE.Vector3(0, -top, -R + 0.1),
+      ]);
+      add(new THREE.TubeGeometry(path, 64, 0.26, 20, false), lidMat);
+    }
     group.position.y = -0.4;
     scene.add(group);
 
@@ -127,8 +140,22 @@ export function Tumbler3D({ source, version, autoRotate }: Props) {
       if (!w || !h) return;
       renderer.setSize(w, h);
       camera.aspect = w / h;
-      // Pull back on narrow (portrait) screens so the whole cup fits.
-      camera.position.setLength(w / h < 0.75 ? 31 : 25);
+      // Frame the cup (body + lid; the straw may be cut off) with some breathing room,
+      // below any labels floating over the top of the stage (CSS --stage-top-inset).
+      // Cups up to 20oz size share one framing, so the smaller ones look smaller.
+      const inset = parseFloat(getComputedStyle(host).getPropertyValue('--stage-top-inset')) || 0;
+      const f = Math.min(0.35, inset / h); // share of the height the labels cover
+      const bodyH = Math.max(H, 8.2) + 1.2; // body + lid, in inches
+      const bodyW = 2 * Math.max(R * 1.03, 1.5) + (product.handle ? 3.2 : 0);
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const viewH = Math.max((bodyH * 1.22) / (1 - f), (bodyW * 1.3) / camera.aspect);
+      const dist = viewH / 2 / tanV;
+      // Look a bit higher so the cup sits in the free area under the labels.
+      controls.target.set(0, 0.05 + (f * viewH) / 2, 0);
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      camera.position.copy(controls.target).addScaledVector(dir, dist);
+      controls.minDistance = dist * 0.55;
+      controls.maxDistance = dist * 1.5;
       camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize);
@@ -163,7 +190,7 @@ export function Tumbler3D({ source, version, autoRotate }: Props) {
       controlsRef.current = null;
       edgeMatsRef.current = null;
     };
-  }, [source]);
+  }, [source, product]);
 
   useEffect(() => {
     if (textureRef.current) textureRef.current.needsUpdate = true;

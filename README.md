@@ -48,3 +48,29 @@ renderer draws recipe with the ORIGINAL photo ─► 3D preview / flat view / 30
 ```
 
 The backend runs TypeScript directly with Node (no build step); `tsc` is only used to type-check.
+
+## Admin page
+
+`/admin` lists orders (mark paid, print, done). Without `ADMIN_PASSWORD` it only works on the machine
+running the server; with it, staff log in with that shared password.
+
+## Deploy (prototype, one container)
+
+```
+docker build -t ghcr.io/<you>/tumbler:0.1.0 .
+docker push ghcr.io/<you>/tumbler:0.1.0
+
+cp deploy/.env.example deploy/.env.prod        # fill in key, ADMIN_PASSWORD, SESSION_SECRET (git-ignored)
+kubectl create secret generic tumbler-env --from-env-file=deploy/.env.prod
+# edit the CHANGE ME lines in deploy/k8s.yaml (image, host, ingress class, TLS issuer)
+kubectl apply -f deploy/k8s.yaml
+```
+
+To serve it under a path on a shared domain (e.g. `huatah.co/tumbler/`), build with
+`--build-arg BASE_PATH=/tumbler` (Git Bash on Windows: prefix the command with `MSYS_NO_PATHCONV=1`,
+or it rewrites `/tumbler` into a Windows path). The current test deploy lives in the `helm-DO`
+repo (`tumbler/`).
+
+The image serves the API and the built frontend on port 8787, runs as non-root with a read-only root
+filesystem, and keeps orders + photos in `/data` (the PVC). It refuses to start on `0.0.0.0` without
+`ADMIN_PASSWORD`. One replica only until orders move to MySQL.

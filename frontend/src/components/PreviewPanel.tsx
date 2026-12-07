@@ -1,11 +1,17 @@
 import { useState } from 'react';
-import { BackgroundRecipe, DesignRecipe, WRAP } from '../recipe';
+import { BackgroundRecipe, DesignRecipe } from '../recipe';
+import { PRINT_DPI, PRODUCTS, wrapPx, type Product, type ProductId } from '../../../shared/products.ts';
 import type { RenderStats } from '../render/renderWrap';
 import { Tumbler3D } from './Tumbler3D';
 import { FlatView } from './FlatView';
 import { BackgroundPicker } from './BackgroundPicker';
 
+/** The raw recipe JSON is for us, not customers: add ?debug to the URL (dev server only) to see it. */
+const SHOW_RECIPE = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
+
 interface Props {
+  product: Product;
+  onProductChange(id: ProductId): void;
   source: HTMLCanvasElement;
   version: number;
   recipe: DesignRecipe | null;
@@ -24,14 +30,18 @@ function quality(ppi: number | null) {
   return { level: 'low', label: `Low resolution (${n} ppi): may print blurry, a larger original photo would help` };
 }
 
-export function PreviewPanel({ source, version, recipe, palette, stats, onDownload, onOrder, onBackgroundChange }: Props) {
+export function PreviewPanel({ product, onProductChange, source, version, recipe, palette, stats, onDownload, onOrder, onBackgroundChange }: Props) {
   const [tab, setTab] = useState<'3d' | 'flat'>('3d');
   const [autoRotate, setAutoRotate] = useState(true);
   const [seamCheck, setSeamCheck] = useState(false);
+  /** Phones show one of the two pickers at a time (desktop shows both; see styles.css). */
+  const [tool, setTool] = useState<'tumbler' | 'colour'>('tumbler');
+  const bg = recipe?.background ?? { style: 'solid' as const, colors: ['#ffffff'] };
   const q = quality(stats.photoPpi);
+  const px = wrapPx(product);
 
   return (
-    <section className="preview">
+    <section className={`preview tool-${tool}`}>
       <div className="preview-head">
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === '3d'} className={tab === '3d' ? 'active' : ''} onClick={() => setTab('3d')}>
@@ -56,17 +66,45 @@ export function PreviewPanel({ source, version, recipe, palette, stats, onDownlo
 
       <div className="stage">
         {tab === '3d' ? (
-          <Tumbler3D source={source} version={version} autoRotate={autoRotate} />
+          <Tumbler3D product={product} source={source} version={version} autoRotate={autoRotate} />
         ) : (
           <FlatView source={source} version={version} seamCheck={seamCheck} />
         )}
         {recipe && <div className="design-title">{recipe.title}</div>}
         {!recipe && <div className="stage-empty">Your design will appear on the tumbler here</div>}
-        {tab === '3d' && <div className="stage-hint">Drag to turn · scroll to zoom</div>}
+        {tab === '3d' && <div className="stage-hint">Drag to turn<span className="hint-mouse"> · scroll to zoom</span></div>}
+      </div>
+
+      <div className="tool-tabs seg" role="tablist" aria-label="Customise">
+        <button role="tab" aria-selected={tool === 'tumbler'} className={tool === 'tumbler' ? 'active' : ''} onClick={() => setTool('tumbler')}>
+          <ProductIcon product={product} />
+          {product.name}
+        </button>
+        <button role="tab" aria-selected={tool === 'colour'} className={tool === 'colour' ? 'active' : ''} onClick={() => setTool('colour')}>
+          <span className="tool-dot" style={{ background: bg.colors.length > 1 ? `linear-gradient(${bg.colors.join(', ')})` : bg.colors[0] }} />
+          Colour
+        </button>
+      </div>
+
+      <div className="product-picker" role="radiogroup" aria-label="Tumbler">
+        <span className="picker-label">Tumbler</span>
+        {PRODUCTS.map((p) => (
+          <button
+            key={p.id}
+            role="radio"
+            aria-checked={p.id === product.id}
+            className={`product-chip ${p.id === product.id ? 'active' : ''}`}
+            title={p.blurb}
+            onClick={() => onProductChange(p.id)}
+          >
+            <ProductIcon product={p} />
+            {p.name}
+          </button>
+        ))}
       </div>
 
       <BackgroundPicker
-        background={recipe?.background ?? { style: 'solid', colors: ['#ffffff'] }}
+        background={bg}
         palette={palette}
         onChange={onBackgroundChange}
       />
@@ -75,7 +113,7 @@ export function PreviewPanel({ source, version, recipe, palette, stats, onDownlo
         <div className="foot-info">
           <div className="meta">
             <span>
-              20oz skinny · {WRAP.widthIn} × {WRAP.heightIn} in · {WRAP.widthPx} × {WRAP.heightPx} px · {WRAP.dpi} DPI
+              {product.name} · {product.wrap.widthIn} × {product.wrap.heightIn} in · {px.widthPx} × {px.heightPx} px · {PRINT_DPI} DPI
             </span>
             {q && <span className={`quality quality-${q.level}`}>{q.label}</span>}
           </div>
@@ -88,17 +126,33 @@ export function PreviewPanel({ source, version, recipe, palette, stats, onDownlo
             </button>
           )}
           <button className="download-btn" disabled={!recipe} onClick={onOrder}>
-            Order this design
+            Order<span className="long-label"> this design</span>
           </button>
         </div>
       </div>
 
-      {recipe && (
+      {SHOW_RECIPE && recipe && (
         <details className="recipe-json">
           <summary>Design recipe (what the AI returned)</summary>
           <pre>{JSON.stringify(recipe, null, 2)}</pre>
         </details>
       )}
     </section>
+  );
+}
+
+/** A tiny outline of the cup, drawn to scale so the sizes can be compared at a glance. */
+function ProductIcon({ product }: { product: Product }) {
+  const s = 2.2; // px per inch
+  const w = (product.wrap.widthIn / Math.PI) * s;
+  const h = product.wrap.heightIn * s;
+  return (
+    <svg width="34" height="26" viewBox="0 0 34 26" aria-hidden>
+      <rect x={17 - w / 2} y={25 - h} width={w} height={h} rx="1.5" fill="currentColor" opacity="0.25" stroke="currentColor" />
+      <rect x={17 - w / 2 - 0.5} y={25 - h - 2.5} width={w + 1} height="2.5" rx="1" fill="currentColor" />
+      {product.handle && (
+        <path d={`M ${17 + w / 2} ${25 - h * 0.8} h 3 a 2 2 0 0 1 2 2 v ${h * 0.4} a 2 2 0 0 1 -2 2 h -3`} fill="none" stroke="currentColor" strokeWidth="1.5" />
+      )}
+    </svg>
   );
 }

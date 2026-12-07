@@ -17,8 +17,6 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const PAYMENT_METHODS = ['transfer', 'qris', 'cash', 'other'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
-/** Only one product for now; later this comes from the shop's settings. */
-export const DEFAULT_PRODUCT = '20oz-skinny';
 
 export interface Order {
   id: string;
@@ -27,6 +25,7 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   status: OrderStatus;
+  /** products.ts id, e.g. "20oz-skinny". */
   product: string;
   customer: { name: string; whatsapp: string };
   recipe: DesignRecipe;
@@ -46,6 +45,8 @@ export interface CreateOrderRequest {
   whatsapp: string;
   recipe: DesignRecipe;
   photoId: string | null;
+  /** Which tumbler (products.ts id). */
+  product: string;
 }
 
 export interface CreateOrderResponse {

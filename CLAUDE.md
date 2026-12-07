@@ -90,12 +90,35 @@ folder?), product list and sizes.
    paid, printed/done/cancel, notes). Storage is behind interfaces
    (`backend/src/storage/`): JSON file + local folder in `backend/data/` for
    now; MySQL (owner's k8s cluster) and S3-compatible storage (MinIO or R2)
-   later. **No login yet**: `requireStaff` in `backend/src/auth.ts` is a
-   pass-through; add auth there before exposing /api/admin publicly.
-   Still to do: QR phone upload, hot-folder printing, per-shop product sizes,
-   Indonesian UI, photo auto-delete (k8s CronJob), remove the customer
-   "Download PNG" button once ordering is live.
-4. **Machine-specific output** once the machine type is known (see above).
+   later. Photos auto-delete after `PHOTO_RETENTION_DAYS` (30).
+   **Staff login** (7 Dec 2026): one shared `ADMIN_PASSWORD`, signed HttpOnly
+   cookie (`backend/src/auth.ts`). Without it, admin is loopback-only; the
+   server refuses to bind a non-local HOST without it.
+   **Tumbler picker** (7 Dec 2026): `shared/products.ts` is a PLACEHOLDER
+   catalogue (12oz kids, 20oz/30oz skinny, 40oz handle; typical straight
+   sublimation blank sizes). The recipe is size-independent; the product sets
+   the print size, 3D shape and what Claude is told. Orders store the product id.
+   Only the wrap is printable: lids/straws are stock parts (the AI says so).
+   Customers never see the recipe JSON (dev only, `?debug`). Ctrl+V pastes an image.
+   Still to do: replace the catalogue with the shop's real blanks (per-shop
+   setting), QR phone upload, hot-folder printing, Indonesian UI, real staff accounts.
+4. **Prototype deploy** (7 Dec 2026): `Dockerfile` (one image: API + built
+   frontend via `FRONTEND_DIR`, non-root, read-only root fs, data in `/data`)
+   and `deploy/k8s.yaml` (1 replica, Recreate, PVC, Service, Ingress). Owner
+   wants minimal cluster setup until the client buys: settings go in ONE
+   Secret created imperatively from git-ignored `deploy/.env.prod`
+   (`kubectl create secret generic tumbler-env --from-env-file=...`). Never
+   hardcode the API key in code, manifests or the image.
+   **Test deploy (7 Dec 2026): https://huatah.co/tumbler/** on the owner's
+   DigitalOcean cluster, borrowing the huatah.co domain until the client buys.
+   Manifests live in the owner's infra repo `../helm-DO/tumbler/` (plain
+   `kubectl apply`, like zinbo), with its own Ingress for `/tumbler` (reuses the
+   `huatah-co-tls` cert; own 30m upload limit, so the shared ingress is untouched).
+   Image `ricoharsono/tumbler:<git sha>` on Docker Hub, built with
+   `BASE_PATH=/tumbler` (app + API under the path). The API key is read from the
+   existing `igokochi-secret` (same key as igokochi for now); `tumbler-env` holds
+   only ADMIN_PASSWORD, SESSION_SECRET, SHOP_WHATSAPP.
+5. **Machine-specific output** once the machine type is known (see above).
 
 Environment: Windows, Node 26, npm 11.
 

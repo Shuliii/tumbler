@@ -130,7 +130,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .stage-empty { top: 14px; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, 0.8); padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
 
 .flat { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
-.flat-frame { position: relative; width: min(100%, calc((100vh - 330px) * 9.3 / 8.2)); min-width: 260px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); }
+.flat-frame { position: relative; width: min(100%, calc((100vh - 390px) * var(--wrap-aspect, 1.134))); min-width: 260px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14); }
 .flat-frame canvas { display: block; width: 100%; height: auto; background: #fff; }
 .flat-marker { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px dashed rgba(232, 116, 59, 0.85); }
 .flat-marker.front { top: -10px; bottom: auto; height: 10px; border-left-style: solid; }
@@ -142,6 +142,14 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .flat-hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; max-width: 520px; }
 
 /* ---------- background picker */
+.product-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.picker-label { font-weight: 600; font-size: 14px; margin-right: 4px; flex: none; }
+.product-chip {
+  flex: none; display: flex; align-items: center; gap: 4px; padding: 3px 12px 3px 4px; font-size: 13px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel); white-space: nowrap;
+}
+.product-chip:hover { border-color: var(--accent); }
+.product-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .bg-picker { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); }
 .bg-picker-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bg-label { font-weight: 600; font-size: 14px; }
@@ -186,14 +194,99 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .recipe-json summary { padding: 10px 14px; cursor: pointer; color: var(--muted); }
 .recipe-json pre { margin: 0; padding: 0 14px 14px; max-height: 260px; overflow: auto; font-size: 12px; line-height: 1.45; }
 
-/* ---------- phones / narrow windows: stack preview on top of chat */
+/* ---------- phones, portrait tablets, narrow windows
+   App-style screen instead of a long page: the tumbler stays on top, the chat
+   fills the rest, and only the chat scrolls. So the customer always sees the
+   design change while chatting, and dragging the cup never fights page scrolling. */
+.tool-tabs { display: none; } /* phones only */
+.stage { --stage-top-inset: 46px; } /* labels floating over the top of the 3D view; the camera keeps the cup below them */
+
 @media (max-width: 860px) {
-  .workspace { display: flex; flex-direction: column-reverse; overflow-y: auto; padding: 10px; gap: 10px; }
-  .chat { min-height: 460px; flex: none; }
-  .preview { flex: none; overflow: visible; }
-  .stage { min-height: 420px; }
-  .flat-frame { width: 100%; }
-  .topbar { padding: 10px 14px; }
+  .app { height: 100dvh; }
+  .topbar { padding: 8px 14px; }
+  .brand { font-size: 16px; }
+  .workspace { display: flex; flex-direction: column-reverse; padding: 10px; gap: 10px; overflow: hidden; }
+  .chat { flex: 1; min-height: 180px; }
+  .chat-list { padding: 14px 12px; }
+  .chips { padding: 0 12px 10px; }
+  .composer { padding: 10px 12px 12px; }
+  .composer textarea { font-size: 16px; } /* under 16px, iPhones zoom in when you tap the box */
+
+  /* Preview: the picture, then one row [Tumbler | Colour] + Order, then the chosen picker. */
+  .preview {
+    flex: none; overflow: hidden; position: relative;
+    display: grid; grid-template-columns: 1fr auto;
+    grid-template-areas: "stage stage" "tools order" "panel panel" "warn warn";
+  }
+  .stage { grid-area: stage; height: 34dvh; min-height: 170px; }
+  /* The 3D / Flat tabs float over the picture instead of taking their own row. */
+  .preview-head { position: absolute; top: 0; left: 0; right: 0; z-index: 1; padding: 8px 10px; border: none; pointer-events: none; }
+  .preview-head > * { pointer-events: auto; }
+  .tabs button { padding: 5px 12px; font-size: 13px; }
+  .design-title { display: none; }
+  .stage-empty { top: auto; bottom: 30px; font-size: 12px; }
+  .stage-hint { bottom: 6px; font-size: 11.5px; }
+  .flat { padding: 52px 12px 10px; }
+  .flat-frame { width: min(100%, calc((34dvh - 66px) * var(--wrap-aspect, 1.134))); min-width: 0; }
+  .flat-hint { display: none; }
+
+  .tool-tabs { grid-area: tools; display: flex; align-self: center; justify-self: start; margin: 10px 0 0 12px; }
+  .tool-tabs button { display: flex; align-items: center; gap: 4px; padding: 5px 12px 5px 4px; font-size: 13.5px; white-space: nowrap; }
+  .tool-tabs svg { width: 24px; height: 19px; }
+  .tool-dot { width: 15px; height: 15px; margin: 0 2px 0 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+
+  .preview-foot { display: contents; }
+  .foot-actions { grid-area: order; align-self: center; margin: 10px 12px 0 8px; }
+  .foot-actions .secondary-btn { display: none; } /* dev-only download */
+  .foot-actions .download-btn { height: 36px; padding: 0 16px; font-size: 14px; }
+  .foot-info { grid-area: warn; padding: 0 12px 10px; }
+  .preview:not(:has(.quality-ok, .quality-low)) .foot-info { display: none; } /* only print-quality warnings */
+  .meta > span:first-child { display: none; } /* print size: for staff, not customers */
+
+  .product-picker, .bg-picker { grid-area: panel; border-top: none; min-height: 66px; padding: 10px 12px 12px; }
+  .preview.tool-tumbler .bg-picker, .preview.tool-colour .product-picker { display: none; }
+
+  /* Tumbler: four equal buttons, icon above the name. */
+  .product-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .picker-label { display: none; }
+  .product-chip { flex-direction: column; justify-content: center; gap: 0; padding: 3px 2px 6px; font-size: 11.5px; line-height: 1.15; white-space: normal; text-align: center; }
+
+  /* Colour: one row you swipe sideways; it fades out at the edge to show there is more. */
+  .bg-picker {
+    flex-direction: row; align-items: center; gap: 10px; overflow-x: auto; scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+  .bg-picker-head, .swatches { flex: none; flex-wrap: nowrap; }
+  .bg-label, .swatch-group { display: none; }
+}
+
+/* A mouse in a narrow window can't swipe: wrap the colours instead. */
+@media (max-width: 860px) and (hover: hover) and (pointer: fine) {
+  .bg-picker { flex-wrap: wrap; mask-image: none; }
+  .swatches { flex: 1 1 100%; flex-wrap: wrap; }
+}
+
+/* Small phones (e.g. iPhone SE): a smaller picture so the chat still fits. */
+@media (max-width: 860px) and (max-height: 700px) {
+  .stage { height: 28dvh; min-height: 140px; }
+  .flat-frame { width: min(100%, calc((28dvh - 66px) * var(--wrap-aspect, 1.134))); }
+  .chat { min-height: 140px; }
+}
+
+/* Short screens (phone keyboard open, or phone in landscape): keep just the cup and the chat. */
+@media (max-width: 860px) and (max-height: 560px) {
+  .preview-head, .tool-tabs, .product-picker, .bg-picker, .foot-actions, .foot-info, .chips { display: none !important; }
+  .stage { height: 30dvh; min-height: 110px; --stage-top-inset: 0px; }
+}
+
+/* Suggestion chips scroll sideways: fingers swipe them; mouse users get a thin scrollbar. */
+@media (hover: hover) and (pointer: fine) {
+  .chips { scrollbar-width: thin; }
+}
+
+/* Touch screens have no scroll wheel. */
+@media (pointer: coarse) {
+  .hint-mouse { display: none; }
 }
 
 /* ---------- shared bits: buttons, forms, text */
@@ -253,7 +346,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .order-detail-head h2 { margin: 0; font-size: 20px; }
 .order-detail-head p { margin: 4px 0 0; }
 .admin-stage { min-height: 340px; border-radius: 12px; overflow: hidden; }
-.admin-stage .flat-frame { width: min(100%, 300px * 9.3 / 8.2); }
+.admin-stage .flat-frame { width: min(100%, 300px * var(--wrap-aspect, 1.134)); }
 .admin-stage .flat { padding: 28px 16px 12px; }
 .admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
@@ -270,4 +363,19 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .admin-main { display: flex; flex-direction: column; overflow-y: auto; padding: 10px; }
   .order-list { max-height: 45vh; flex: none; }
   .order-detail-wrap { flex: none; overflow: visible; }
+}
+
+/* ---------- staff login */
+.login-wrap { min-height: 100%; display: grid; place-items: center; padding: 16px; }
+.login h2 { display: flex; align-items: center; gap: 8px; }
+.login .field input { width: 100%; }
+
+/* Very narrow phones (320–380 px): shorter labels so the row fits. */
+@media (max-width: 380px) {
+  .long-label { display: none; }
+  .tool-tabs { margin-left: 10px; }
+  .tool-tabs svg { display: none; }
+  .tool-tabs button { padding: 5px 10px; font-size: 13px; }
+  .tool-dot { margin-left: 0; }
+  .foot-actions { margin-right: 10px; }
 }

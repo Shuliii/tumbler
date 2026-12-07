@@ -1,10 +1,14 @@
 /**
- * The shop's order page (/admin): list of orders on the left, the selected
- * order on the right. Rough first version, no login yet (see backend/src/auth.ts).
+ * The shop's order page (/admin): login first (when the server has a staff
+ * password), then the list of orders on the left and the selected order on
+ * the right.
  */
+import { getProduct } from '../../../shared/products.ts';
 import { useCallback, useEffect, useState } from 'react';
+import type { SessionInfo } from '../../../shared/api.ts';
 import { ORDER_STATUSES, type OrderStatus, type OrderSummary } from '../../../shared/orders.ts';
-import { listOrders } from '../api';
+import { ApiFetchError, getSession, listOrders, logout } from '../api';
+import { LoginScreen } from './LoginScreen';
 import { OrderDetail } from './OrderDetail';
 import { formatDate, STATUS_LABEL } from './format';
 
@@ -12,6 +16,34 @@ type Filter = OrderStatus | 'all';
 const FILTERS: Filter[] = ['all', ...ORDER_STATUSES];
 
 export function AdminApp() {
+  const [session, setSession] = useState<SessionInfo | null>(null);
+  const [error, setError] = useState('');
+
+  const check = useCallback(() => {
+    getSession()
+      .then(setSession)
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)));
+  }, []);
+  useEffect(check, [check]);
+
+  if (error) return <p className="form-error pad">{error}</p>;
+  if (!session) return <p className="muted pad">Loading…</p>;
+  if (!session.staff) {
+    return session.loginRequired ? (
+      <LoginScreen onLoggedIn={check} />
+    ) : (
+      <p className="muted pad">The admin page is only available on the shop computer.</p>
+    );
+  }
+  return (
+    <OrdersScreen
+      canLogOut={session.loginRequired}
+      onLoggedOut={() => setSession({ ...session, staff: false })}
+    />
+  );
+}
+
+function OrdersScreen({ canLogOut, onLoggedOut }: { canLogOut: boolean; onLoggedOut(): void }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -23,9 +55,15 @@ export function AdminApp() {
       setOrders((await listOrders(filter, q)).orders);
       setError('');
     } catch (err) {
+      if (err instanceof ApiFetchError && err.status === 401) return onLoggedOut(); // session expired
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [filter, q]);
+  }, [filter, q, onLoggedOut]);
+
+  async function handleLogout() {
+    await logout().catch(() => undefined);
+    onLoggedOut();
+  }
 
   // Load now, and check for new orders every 15 seconds.
   useEffect(() => {
@@ -41,10 +79,16 @@ export function AdminApp() {
     <div className="app admin">
       <header className="topbar">
         <div className="brand">
-          <img src="/favicon.svg" alt="" width={22} height={22} />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={22} height={22} />
           Tumbler Studio · Orders
         </div>
-        <span className="badge badge-warn">No login yet: local use only</span>
+        {canLogOut ? (
+          <button className="secondary-btn" onClick={handleLogout}>
+            Log out
+          </button>
+        ) : (
+          <span className="badge badge-warn">No password set: this computer only</span>
+        )}
       </header>
 
       <main className="admin-main">
@@ -71,7 +115,7 @@ export function AdminApp() {
                   </span>
                   <span className="order-row-name">{o.customer.name}</span>
                   <span className="muted small">
-                    {o.title} · {formatDate(o.createdAt)}
+                    {getProduct(o.product).name} · {o.title} · {formatDate(o.createdAt)}
                   </span>
                 </button>
               </li>

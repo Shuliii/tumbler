@@ -29,6 +29,19 @@ export function ChatPanel({ messages, busy, hasImage, onSend, onUpload }: Props)
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, busy]);
 
+  // Ctrl+V / Cmd+V of a screenshot or copied image anywhere on the page uploads it.
+  // Text pastes are left alone so typing still works normally.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const image = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+      if (!image || busy) return;
+      e.preventDefault();
+      onUpload(image);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [busy, onUpload]);
+
   const send = (text = draft) => {
     const t = text.trim();
     if (!t || busy) return;
@@ -92,7 +105,7 @@ export function ChatPanel({ messages, busy, hasImage, onSend, onUpload }: Props)
           <button className="dropzone" onClick={() => fileRef.current?.click()}>
             <UploadIcon />
             <strong>Upload a photo or logo</strong>
-            <span>or drag it here · JPG or PNG</span>
+            <span>or drag it here, or paste it (Ctrl+V)</span>
           </button>
         )}
       </div>

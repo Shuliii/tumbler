@@ -10,6 +10,7 @@ import { normalizeRecipe, type DesignRecipe } from '../recipe';
 import type { UploadedImage } from '../image';
 import type { ApiError, DesignApiRequest, DesignApiResponse } from '../../../shared/api.ts';
 import { mockDesign } from './mockDesigner';
+import { apiUrl } from '../api';
 
 export interface ChatMessage {
   id: string;
@@ -26,6 +27,8 @@ export interface DesignRequest {
   image: UploadedImage;
   /** The design on screen right now, so the AI can tweak rather than restart. */
   current: DesignRecipe | null;
+  /** The tumbler being designed (products.ts id). */
+  product: string;
 }
 
 export interface DesignResponse {
@@ -45,11 +48,12 @@ async function apiDesign(req: DesignRequest): Promise<DesignResponse> {
       palette: req.image.palette,
     },
     current: req.current,
+    product: req.product,
   };
 
   let res: Response;
   try {
-    res = await fetch('/api/design', {
+    res = await fetch(apiUrl('/api/design'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

@@ -5,7 +5,6 @@
 import express, { Router } from 'express';
 import { normalizeRecipe } from '../../shared/recipe.ts';
 import {
-  DEFAULT_PRODUCT,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   normalizeWhatsapp,
@@ -15,6 +14,7 @@ import {
   type OrderSummary,
   type PaymentMethod,
 } from '../../shared/orders.ts';
+import { isProductId } from '../../shared/products.ts';
 import { requireStaff } from './auth.ts';
 import { config } from './config.ts';
 import { UserFacingError } from './errors.ts';
@@ -71,6 +71,8 @@ export function customerRoutes(orders: OrderStore, photos: PhotoStore): Router {
     const whatsapp = typeof body.whatsapp === 'string' ? normalizeWhatsapp(body.whatsapp) : null;
     if (!whatsapp) throw bad('Please enter a valid WhatsApp number, e.g. 0812 3456 7890.');
     if (!isObj(body.recipe)) throw bad('There is no design to order yet.');
+    if (!isProductId(body.product)) throw bad('Please choose a tumbler.');
+    const product = body.product;
 
     let photoId: string | null = null;
     if (body.photoId != null) {
@@ -79,7 +81,7 @@ export function customerRoutes(orders: OrderStore, photos: PhotoStore): Router {
     }
 
     const order = await orders.create({
-      product: DEFAULT_PRODUCT,
+      product,
       customer: { name, whatsapp },
       recipe: normalizeRecipe(body.recipe),
       photoId,

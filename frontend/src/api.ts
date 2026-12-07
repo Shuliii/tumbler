@@ -1,5 +1,5 @@
 /** Small helpers for calling our backend. Errors carry the server's customer-safe message. */
-import type { ApiError } from '../../shared/api.ts';
+import type { ApiError, SessionInfo } from '../../shared/api.ts';
 import type {
   CreateOrderRequest,
   CreateOrderResponse,
@@ -9,17 +9,29 @@ import type {
   UpdateOrderRequest,
 } from '../../shared/orders.ts';
 
+/** An error from our server; `status` lets the admin page notice "not logged in" (401). */
+export class ApiFetchError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Our API's URL for a path like "/api/orders". The app may live under a prefix (e.g. /tumbler/), see vite.config.ts. */
+export const apiUrl = (path: string) => import.meta.env.BASE_URL + path.replace(/^\//, '');
+
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetch(apiUrl(url), init);
   } catch {
-    throw new Error('Can’t reach the server. Check your internet connection and try again.');
+    throw new ApiFetchError(0, 'Can’t reach the server. Check your internet connection and try again.');
   }
   const data = (await res.json().catch(() => null)) as T | ApiError | null;
   if (!res.ok || data === null) {
     const msg = data && typeof data === 'object' && 'error' in data ? data.error : `Server problem (${res.status}).`;
-    throw new Error(msg);
+    throw new ApiFetchError(res.status, msg);
   }
   return data as T;
 }
@@ -54,6 +66,12 @@ export async function uploadPhoto(file: File, el: HTMLImageElement): Promise<str
 
 export const createOrder = (req: CreateOrderRequest) => apiFetch<CreateOrderResponse>('/api/orders', json('POST', req));
 
+// ---- staff login
+
+export const getSession = () => apiFetch<SessionInfo>('/api/auth/session');
+export const login = (password: string) => apiFetch<SessionInfo>('/api/auth/login', json('POST', { password }));
+export const logout = () => apiFetch<SessionInfo>('/api/auth/logout', { method: 'POST' });
+
 // ---- admin
 
 export function listOrders(status: OrderStatus | 'all', q: string) {
@@ -68,4 +86,4 @@ export const getOrder = (id: string) => apiFetch<Order>(`/api/admin/orders/${enc
 export const updateOrder = (id: string, patch: UpdateOrderRequest) =>
   apiFetch<Order>(`/api/admin/orders/${encodeURIComponent(id)}`, json('PATCH', patch));
 
-export const adminPhotoUrl = (photoId: string) => `/api/admin/photos/${encodeURIComponent(photoId)}`;
+export const adminPhotoUrl = (photoId: string) => apiUrl(`/api/admin/photos/${encodeURIComponent(photoId)}`);

@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { PAYMENT_METHODS, type Order, type OrderStatus, type PaymentMethod, type UpdateOrderRequest } from '../../../shared/orders.ts';
-import { WRAP } from '../recipe';
+import { PRINT_DPI, getProduct, wrapPx } from '../../../shared/products.ts';
 import { adminPhotoUrl, getOrder, updateOrder } from '../api';
 import { drawWrap, prepareFonts, type RenderStats } from '../render/renderWrap';
 import { downloadPng } from '../render/exportPng';
@@ -48,8 +48,9 @@ export function OrderDetail({ id, onChanged }: Props) {
 
   const canvas = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = WRAP.widthPx;
-    c.height = WRAP.heightPx;
+    const px = wrapPx(getProduct(null));
+    c.width = px.widthPx;
+    c.height = px.heightPx;
     return c;
   }, []);
 
@@ -60,6 +61,10 @@ export function OrderDetail({ id, onChanged }: Props) {
       try {
         const o = await getOrder(id);
         if (cancelled) return;
+        // Size the print file for the ordered tumbler before anything draws.
+        const px = wrapPx(getProduct(o.product));
+        canvas.width = px.widthPx;
+        canvas.height = px.heightPx;
         setOrder(o);
         setAmount(o.payment.amount != null ? String(o.payment.amount) : '');
         setMethod(o.payment.method ?? 'transfer');
@@ -106,7 +111,7 @@ export function OrderDetail({ id, onChanged }: Props) {
   async function print() {
     if (!order) return;
     try {
-      await downloadPng(canvas, `${order.code}.png`, WRAP.dpi);
+      await downloadPng(canvas, `${order.code}-${order.product}.png`, PRINT_DPI);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -126,7 +131,7 @@ export function OrderDetail({ id, onChanged }: Props) {
             {order.code} <span className={`status status-${s}`}>{STATUS_LABEL[s]}</span>
           </h2>
           <p className="muted small">
-            {order.recipe.title} · {order.product} · ordered {formatDate(order.createdAt)}
+            {order.recipe.title} · {getProduct(order.product).name} · ordered {formatDate(order.createdAt)}
           </p>
         </div>
         <div className="tabs">
@@ -141,7 +146,7 @@ export function OrderDetail({ id, onChanged }: Props) {
 
       <div className="stage admin-stage">
         {view === '3d' ? (
-          <Tumbler3D source={canvas} version={version} autoRotate={false} />
+          <Tumbler3D product={getProduct(order?.product)} source={canvas} version={version} autoRotate={false} />
         ) : (
           <FlatView source={canvas} version={version} seamCheck={false} />
         )}

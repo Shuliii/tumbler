@@ -5,7 +5,8 @@
  * tumbler (the seam), and x = width/2 is the front. Anything that crosses an
  * edge is drawn twice (once shifted by ±width) so the edges join perfectly.
  */
-import { DesignRecipe, PatternRecipe, PhotoRecipe, TextRecipe, WRAP, fontCss } from '../recipe';
+import { DesignRecipe, PatternRecipe, PhotoRecipe, TextRecipe, fontCss } from '../recipe';
+import { PRINT_DPI } from '../../../shared/products.ts';
 import { withAlpha } from '../color';
 
 export interface RenderStats {
@@ -277,7 +278,8 @@ function photoAspect(img: HTMLImageElement, shape: PhotoRecipe['shape']) {
 
 function drawPhotos(ctx: Ctx, W: number, H: number, r: DesignRecipe, img: HTMLImageElement): number {
   const p = r.photo;
-  const inchesPerPx = WRAP.widthIn / W;
+  // The canvas is always the full print file at PRINT_DPI (any product size).
+  const inchesPerPx = 1 / PRINT_DPI;
 
   if (r.layout === 'full-wrap') {
     const src = coverCrop(img, W / H, p);
@@ -296,7 +298,7 @@ function drawPhotos(ctx: Ctx, W: number, H: number, r: DesignRecipe, img: HTMLIm
     right.addColorStop(1, withAlpha(c, 0));
     ctx.fillStyle = right;
     ctx.fillRect(W - fade, 0, fade, H);
-    return src.w / WRAP.widthIn;
+    return src.w / (W * inchesPerPx);
   }
 
   const aspect = photoAspect(img, p.shape);

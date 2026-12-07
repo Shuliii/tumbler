@@ -1,0 +1,108 @@
+# Tumbler Studio prototype on Kubernetes. Adjust the lines marked CHANGE ME.
+#
+# Before applying, create the settings Secret from deploy/.env.prod (see deploy/.env.example):
+#   kubectl create secret generic tumbler-env --from-env-file=deploy/.env.prod
+# Then:
+#   kubectl apply -f deploy/k8s.yaml
+#
+# Prototype limits: orders are a JSON file and photos a folder on the PVC, so
+# this runs as exactly ONE replica (strategy Recreate). MySQL + S3 storage
+# lift that later.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tumbler-data
+spec:
+  accessModes: [ReadWriteOnce]
+  # storageClassName: CHANGE ME (or leave out to use the cluster default)
+  resources:
+    requests:
+      storage: 1Gi # photos are deleted after 30 days; 1 GiB is the smallest DigitalOcean volume
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tumbler
+  labels: { app: tumbler }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # RWO volume + JSON file: never two pods at once
+  selector:
+    matchLabels: { app: tumbler }
+  template:
+    metadata:
+      labels: { app: tumbler }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user in the image
+        fsGroup: 1000 # so it can write to the volume
+      containers:
+        - name: tumbler
+          image: ghcr.io/CHANGE-ME/tumbler:0.1.0 # CHANGE ME: your registry/image
+          ports:
+            - containerPort: 8787
+          envFrom:
+            - secretRef: { name: tumbler-env }
+          env:
+            # Explicit env wins over the Secret, so these can't be overridden by accident.
+            - { name: HOST, value: "0.0.0.0" }
+            - { name: PORT, value: "8787" }
+            - { name: DATA_DIR, value: /data }
+            - { name: FRONTEND_DIR, value: /app/frontend/dist }
+            # Serving under a path (example.com/tumbler/)? Build the image with --build-arg BASE_PATH=/tumbler;
+            # then the probes below become /tumbler/api/health and the Ingress path /tumbler.
+            # Trust one proxy hop (the ingress controller) so the rate limit sees real visitor IPs.
+            - { name: TRUST_PROXY, value: "1" }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8787 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health, port: 8787 }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: tumbler-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tumbler
+spec:
+  selector: { app: tumbler }
+  ports:
+    - port: 80
+      targetPort: 8787
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tumbler
+  annotations:
+    # ingress-nginx: allow photo uploads up to 25 MB (default is 1 MB). Use your controller's equivalent.
+    nginx.ingress.kubernetes.io/proxy-body-size: 30m
+    # cert-manager: CHANGE ME to your issuer, or remove if you handle TLS differently.
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx # CHANGE ME
+  tls:
+    - hosts: [tumbler.example.com] # CHANGE ME
+      secretName: tumbler-tls
+  rules:
+    - host: tumbler.example.com # CHANGE ME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: tumbler, port: { number: 80 } }

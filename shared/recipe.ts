@@ -10,14 +10,7 @@
  * identically at preview size and at full print size.
  */
 
-/** 20oz skinny tumbler wrap at 300 DPI. Left and right edges meet at the seam. */
-export const WRAP = {
-  widthIn: 9.3,
-  heightIn: 8.2,
-  dpi: 300,
-  widthPx: 2790,
-  heightPx: 2460,
-} as const;
+// The wrap size depends on the product (see products.ts); the recipe itself is size-independent.
 
 export const LAYOUTS = ['centered', 'pattern', 'two-sides', 'full-wrap'] as const;
 export const BACKGROUND_STYLES = ['solid', 'vertical-gradient', 'horizontal-gradient'] as const;

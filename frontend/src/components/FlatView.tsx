@@ -3,7 +3,7 @@
  * halves so the seam lands in the middle, making it easy to see that the
  * edges join cleanly.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 
 interface Props {
   source: HTMLCanvasElement;
@@ -30,8 +30,8 @@ export function FlatView({ source, version, seamCheck }: Props) {
 
   return (
     <div className="flat">
-      <div className="flat-frame">
-        <canvas ref={ref} width={1116} height={984} />
+      <div className="flat-frame" style={{ '--wrap-aspect': source.width / source.height } as CSSProperties}>
+        <canvas ref={ref} width={1116} height={Math.round((1116 * source.height) / source.width)} />
         <div className={`flat-marker ${seamCheck ? 'seam' : 'front'}`}>
           <span>{seamCheck ? 'seam' : 'front'}</span>
         </div>
