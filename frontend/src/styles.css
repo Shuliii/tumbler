@@ -379,3 +379,18 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .tool-dot { margin-left: 0; }
   .foot-actions { margin-right: 10px; }
 }
+
+/* ---------- order dialog: summary + WhatsApp step */
+.dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.order-summary { display: flex; align-items: center; gap: 12px; margin: 12px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.order-summary img { width: 112px; flex: none; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.order-summary div { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 14px; }
+.order-summary strong { overflow-wrap: anywhere; }
+.order-code-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.dialog-actions.stacked { flex-direction: column; align-items: stretch; }
+.dialog-actions.stacked .link-btn { align-self: center; }
+.whatsapp-btn { gap: 8px; height: 46px; font-size: 15px; background: #1fa855; }
+@media (max-width: 860px) {
+  .dialog-backdrop { align-items: end; padding: 10px; } /* bottom sheet on phones, near the thumb */
+  .field input { font-size: 16px; } /* no iPhone zoom when tapping the fields */
+}

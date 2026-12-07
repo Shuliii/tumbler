@@ -14,7 +14,7 @@ import {
   type OrderSummary,
   type PaymentMethod,
 } from '../../shared/orders.ts';
-import { isProductId } from '../../shared/products.ts';
+import { getProduct, isProductId } from '../../shared/products.ts';
 import { requireStaff } from './auth.ts';
 import { config } from './config.ts';
 import { UserFacingError } from './errors.ts';
@@ -25,9 +25,12 @@ import { PHOTO_TYPES, sniffPhotoType, type PhotoStore } from './storage/photoSto
 const bad = (msg: string) => new UserFacingError(400, msg);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-function whatsappUrl(code: string, name: string): string | null {
+/** wa.me link to the shop with the order pre-typed (in Indonesian: the shop's language). */
+function whatsappUrl(o: Order): string | null {
   if (!config.shopWhatsapp) return null;
-  const text = `Halo, saya mau pesan tumbler dengan kode ${code} (atas nama ${name}).`;
+  const text =
+    `Halo Kak, saya baru pesan tumbler ${o.code}: ${getProduct(o.product).name}, desain "${o.recipe.title}", atas nama ${o.customer.name}. ` +
+    'Mohon info harga dan pembayarannya ya.';
   return `https://wa.me/${config.shopWhatsapp}?text=${encodeURIComponent(text)}`;
 }
 
@@ -87,7 +90,7 @@ export function customerRoutes(orders: OrderStore, photos: PhotoStore): Router {
       photoId,
     });
     console.log(`[orders] new order ${order.code}`);
-    res.status(201).json({ code: order.code, whatsappUrl: whatsappUrl(order.code, name) } satisfies CreateOrderResponse);
+    res.status(201).json({ code: order.code, whatsappUrl: whatsappUrl(order) } satisfies CreateOrderResponse);
   });
 
   return r;

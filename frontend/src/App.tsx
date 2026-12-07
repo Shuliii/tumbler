@@ -39,7 +39,8 @@ export default function App() {
   const [recipe, setRecipe] = useState<DesignRecipe | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [busy, setBusy] = useState(false);
-  const [ordering, setOrdering] = useState(false);
+  /** Small picture of the design for the order dialog; null = dialog closed. */
+  const [orderPreview, setOrderPreview] = useState<string | null>(null);
   /** The uploaded photo's server id, so re-ordering the same photo doesn't upload it twice. */
   const uploadedRef = useRef<{ image: UploadedImage; photoId: string } | null>(null);
   const messagesRef = useRef(messages);
@@ -135,6 +136,16 @@ export default function App() {
     return createOrder({ name, whatsapp, recipe, photoId, product: productId });
   }
 
+  function openOrder() {
+    // A small copy of the flat print for the "check your order" step.
+    const w = 480;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = Math.round((w * printCanvas.height) / printCanvas.width);
+    c.getContext('2d')!.drawImage(printCanvas, 0, 0, c.width, c.height);
+    setOrderPreview(c.toDataURL('image/jpeg', 0.85));
+  }
+
   async function handleDownload() {
     const name = (recipe?.title ?? 'design').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     try {
@@ -164,11 +175,19 @@ export default function App() {
           palette={image?.palette ?? []}
           stats={stats}
           onDownload={handleDownload}
-          onOrder={() => setOrdering(true)}
+          onOrder={openOrder}
           onBackgroundChange={handleBackgroundChange}
         />
       </main>
-      {ordering && <OrderDialog onSubmit={handleOrder} onClose={() => setOrdering(false)} />}
+      {orderPreview && (
+        <OrderDialog
+          preview={orderPreview}
+          productName={product.name}
+          designTitle={recipe?.title ?? 'My tumbler'}
+          onSubmit={handleOrder}
+          onClose={() => setOrderPreview(null)}
+        />
+      )}
     </div>
   );
 }
